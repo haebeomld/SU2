@@ -27,6 +27,7 @@
 
 #pragma once
 
+#include <limits>
 #include "./CADTBaseClass.hpp"
 #include "./CBBoxTargetClass.hpp"
 #include "../parallelization/omp_structure.hpp"
@@ -67,6 +68,21 @@ class CADTElemClass : public CADTBaseClass {
   array<vector<CBBoxTargetClass>, 1> BBoxTargets;
 #endif
  public:
+  void GetProjectionBounds(const passivedouble* direction,
+                           passivedouble& lower,
+                           passivedouble& upper) const {
+    lower = std::numeric_limits<passivedouble>::max();
+    upper = -lower;
+
+    for (unsigned long j = 0; j < coorPoints.size(); j += nDim) {
+      passivedouble projection = 0.0;
+      for (unsigned short d = 0; d < nDim; ++d)
+        projection += SU2_TYPE::GetValue(coorPoints[j + d]) * direction[d];
+      if (projection < lower) lower = projection;
+      if (projection > upper) upper = projection;
+    }
+  }
+  
   /*!
    * \brief Constructor of the class.
    * \param[in]     val_nDim     Number of spatial dimensions of the problem.

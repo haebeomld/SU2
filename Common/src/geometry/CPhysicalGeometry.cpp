@@ -50,6 +50,7 @@
 #include "../../include/geometry/primal_grid/CPrism.hpp"
 #include "../../include/geometry/primal_grid/CVertexMPI.hpp"
 
+#include <cmath>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <iterator>
@@ -10545,47 +10546,112 @@ void CPhysicalGeometry::SetWallDistance(CADTElemClass* WallADT, const CConfig* c
   /*---        distance to a solid wall element                           ---*/
   /*--------------------------------------------------------------------------*/
 
-  if (!WallADT->IsEmpty()) {
+  if (WallADT->IsEmpty()) return;
+
     /*--- Solid wall boundary nodes are present. Compute the wall
      distance for all nodes. ---*/
 
-    SU2_OMP_PARALLEL {
-      CPHYSGEO_PARFOR
-      for (unsigned long iPoint = 0; iPoint < GetnPoint(); ++iPoint) {
-        unsigned short markerID;
-        unsigned long elemID;
-        int rankID;
-        su2double dist;
+  const auto nPeriodic = config->GetnMarker_Periodic();
+  const bool usePeriodic = (nDim == 3 && nPeriodic == 2);
+  if (nDim == 3 && nPeriodic != 0 && nPeriodic != 2)
+    SU2_MPI::Error("Periodic wall search supports exactly one periodic pair.", CURRENT_FUNCTION);
 
-        WallADT->DetermineNearestElement(nodes->GetCoord(iPoint), dist, markerID, elemID, rankID);
-        su2double xw[3] = {0.0, 0.0, 0.0};
+  su2double translation[3] = {};
+  passivedouble direction[3] = {};
+  passivedouble periodLength = 1.0, wallLower = 0.0, wallUpper = 0.0;
 
-        if(config->GetKind_Trans_Model() == TURB_TRANS_MODEL::NONE) {
-          WallADT->DetermineNearestElement(nodes->GetCoord(iPoint), dist, markerID, elemID, rankID);
-        }
-        else {
-         WallADT->DetermineNearestElement(nodes->GetCoord(iPoint), dist, xw, markerID, elemID, rankID);         
-        }
+  if (usePeriodic) {
+    const auto marker = config->GetMarker_PerBound(0);
+    const auto* trans = config->GetPeriodicTranslation(marker);
+    const auto* angles = config->GetPeriodicRotAngles(marker);
+    passivedouble lengthSquared = 0.0;
 
-        if (dist < nodes->GetWall_Distance(iPoint)) {
-          nodes->SetWall_Distance(iPoint, dist, rankID, iZone, markerID, elemID);
-          if (dist > 1e-14) {
-            for (unsigned short iDim = 0; iDim < nDim; ++iDim) {
-              const su2double val = (nodes->GetCoord(iPoint, iDim) - xw[iDim]) / dist;
-              SetWallNormalUnitVector(iPoint, iDim, val);
-            }
-          } else {
-            for (unsigned short iDim = 0; iDim < nDim; ++iDim) {
-              SetWallNormalUnitVector(iPoint, iDim, 0.0);
-            }
+    for (unsigned short d = 0; d < 3; ++d) {
+      if (std::abs(SU2_TYPE::GetValue(angles[d])) > 1e-14)
+        SU2_MPI::Error("Periodic wall search supports translation only.", CURRENT_FUNCTION);
+      translation[d] = trans[d];
+      const auto value = SU2_TYPE::GetValue(trans[d]);
+      lengthSquared += value * value;
+    }
+
+    periodLength = std::sqrt(lengthSquared);
+    if (periodLength <= 1e-14)
+      SU2_MPI::Error("Periodic translation must be nonzero.", CURRENT_FUNCTION);
+
+    for (unsigned short d = 0; d < 3; ++d)
+      direction[d] = SU2_TYPE::GetValue(translation[d]) / periodLength;
+    WallADT->GetProjectionBounds(direction, wallLower, wallUpper);
+  }
+
+  SU2_OMP_PARALLEL {
+    CPHYSGEO_PARFOR
+    for (unsigned long iPoint = 0; iPoint < GetnPoint(); ++iPoint) {
+      const auto* x = nodes->GetCoord(iPoint);
+      unsigned short markerID;
+      unsigned long elemID;
+      int rankID;
+      su2double dist, xw[3] = {};
+
+      WallADT->DetermineNearestElement(x, dist, xw, markerID, elemID, rankID);
+
+      if (usePeriodic) {
+        auto SearchImage = [&](long k) {
+          su2double query[3] = {}, candidateWall[3] = {}, candidateDistance;
+          unsigned short candidateMarker;
+          unsigned long candidateElement;
+          int candidateRank;
+
+          for (unsigned short d = 0; d < nDim; ++d)
+            query[d] = x[d] - k * translation[d];
+
+          WallADT->DetermineNearestElement(query, candidateDistance, candidateWall,
+                                           candidateMarker, candidateElement, candidateRank);
+
+          if (candidateDistance < dist) {
+            dist = candidateDistance;
+            markerID = candidateMarker;
+            elemID = candidateElement;
+            rankID = candidateRank;
+            for (unsigned short d = 0; d < nDim; ++d)
+              xw[d] = candidateWall[d] + k * translation[d];
           }
+        };
+
+        passivedouble projection = 0.0;
+        for (unsigned short d = 0; d < nDim; ++d)
+          projection += SU2_TYPE::GetValue(x[d]) * direction[d];
+
+        const long initialImage = std::lround(
+            (projection - 0.5 * (wallLower + wallUpper)) / periodLength);
+        if (initialImage != 0) SearchImage(initialImage);
+
+        const passivedouble bestDistance = SU2_TYPE::GetValue(dist);
+        const passivedouble tolerance = 1e-10 *
+            (1.0 + std::abs(projection) + std::abs(wallLower) + std::abs(wallUpper) + bestDistance);
+
+        const long firstImage = static_cast<long>(std::ceil(
+            (projection - bestDistance - wallUpper - tolerance) / periodLength));
+        const long lastImage = static_cast<long>(std::floor(
+            (projection + bestDistance - wallLower + tolerance) / periodLength));
+
+        for (long k = firstImage; k <= lastImage; ++k)
+          if (k != 0 && k != initialImage) SearchImage(k);
+      }
+
+      if (dist < nodes->GetWall_Distance(iPoint)) {
+        nodes->SetWall_Distance(iPoint, dist, rankID, iZone, markerID, elemID);
+        for (unsigned short d = 0; d < nDim; ++d) {
+          su2double value = 0.0;
+          if (dist > 1e-14) value = (x[d] - xw[d]) / dist;
+          SetWallNormalUnitVector(iPoint, d, value);
         }
       }
-      END_CPHYSGEO_PARFOR
     }
-    END_SU2_OMP_PARALLEL
+    END_CPHYSGEO_PARFOR
   }
+  END_SU2_OMP_PARALLEL
 }
+
 
 #undef CPHYSGEO_PARFOR
 #undef END_CPHYSGEO_PARFOR
