@@ -1249,11 +1249,13 @@ enum class TURB_TRANS_MODEL {
   NONE,  /*!< \brief No transition model. */
   LM,    /*!< \brief Kind of transition model (Langtry-Menter (LM) for SST and Spalart-Allmaras). */
   AFT,   /*!< \brief Kind of transition model (Amplification Factor Transport model for Spalart-Allmaras). */
+  XU2020,  /*!< \brief Xu et al. (2020) AFT transition model including stationary crossflow effects. */
 };
 static const MapType<std::string, TURB_TRANS_MODEL> Trans_Model_Map = {
   MakePair("NONE", TURB_TRANS_MODEL::NONE)
   MakePair("LM", TURB_TRANS_MODEL::LM)
   MakePair("AFT", TURB_TRANS_MODEL::AFT)
+  MakePair("XU2020", TURB_TRANS_MODEL::XU2020)
 };
 
 /*!

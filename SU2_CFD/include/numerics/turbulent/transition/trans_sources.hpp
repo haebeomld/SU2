@@ -28,6 +28,7 @@
 #include "../../../../../Common/include/toolboxes/geometry_toolbox.hpp"
 #include "../../scalar/scalar_sources.hpp"
 #include "./trans_correlations.hpp"
+#include "./xu2020_model.hpp"
 
 /*!
  * \class CSourcePieceWise_TranLM
@@ -569,6 +570,50 @@ class CSourcePieceWise_TransAFT final : public CNumerics {
     AD::SetPreaccOut(Residual, nVar);
     AD::EndPreacc();
 
+    return ResidualType<>(Residual, Jacobian_i, nullptr);
+  }
+};
+
+
+/*! \brief Xu2020 Eqs.(1),(2),(21), source block for rho*(N_TS,N_CF,gamma). */
+template <class FlowIndices>
+class CSourcePieceWise_TransXU2020 final : public CNumerics {
+  const FlowIndices idx;
+  su2double production_ts = 0.0, production_cf = 0.0;
+  su2double Residual[3] = {};
+  su2double* Jacobian_i[3];
+  su2double Jacobian_Buffer[9] = {};
+ public:
+  CSourcePieceWise_TransXU2020(unsigned short ndim, unsigned short nvar, const CConfig* config)
+      : CNumerics(ndim, 3, config), idx(ndim, config->GetnSpecies()) {
+    for (unsigned short r = 0; r < 3; ++r) Jacobian_i[r] = Jacobian_Buffer + 3*r;
+  }
+  void SetXU2020Production(su2double ts, su2double cf) override {
+    production_ts = ts; production_cf = cf;
+  }
+  ResidualType<> ComputeResidual(const CConfig* config) override {
+    AD::StartPreacc();
+    AD::SetPreaccIn(TransVar_i, 3);
+    AD::SetPreaccIn(StrainMag_i);
+    AD::SetPreaccIn(Vorticity_i, 3);
+    AD::SetPreaccIn(Volume);
+    AD::SetPreaccIn(dist_i);
+    AD::SetPreaccIn(production_ts, production_cf);
+    AD::SetPreaccIn(V_i[idx.Density()], V_i[idx.LaminarViscosity()], V_i[idx.EddyViscosity()]);
+    for (unsigned short r = 0; r < 3; ++r)
+      for (unsigned short c = 0; c < 3; ++c) Jacobian_i[r][c] = 0.0;
+    const su2double vort = GeometryToolbox::Norm(3, Vorticity_i);
+    const auto g = XU2020::IntermittencySource<su2double>(
+        TransVar_i[0], TransVar_i[2], V_i[idx.Density()], V_i[idx.LaminarViscosity()],
+        V_i[idx.EddyViscosity()], StrainMag_i, vort, dist_i, config->GetN_Critical());
+    Residual[0] = production_ts*Volume;
+    Residual[1] = production_cf*Volume;
+    Residual[2] = g.q*Volume;
+    // Flow and SST variables are frozen in this segregated 3x3 block.
+    Jacobian_i[2][0] = g.dnts*Volume;
+    Jacobian_i[2][2] = g.dgamma*Volume;
+    AD::SetPreaccOut(Residual, 3);
+    AD::EndPreacc();
     return ResidualType<>(Residual, Jacobian_i, nullptr);
   }
 };

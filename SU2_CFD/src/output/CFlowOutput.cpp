@@ -36,6 +36,7 @@
 #include "../../../Common/include/toolboxes/geometry_toolbox.hpp"
 #include "../../include/solvers/CSolver.hpp"
 #include "../../include/variables/CPrimitiveIndices.hpp"
+#include "../../include/variables/CTransXU2020Variable.hpp"
 #include "../../include/fluid/CCoolProp.hpp"
 
 
@@ -991,6 +992,15 @@ void CFlowOutput::AddHistoryOutputFields_ScalarRMS_RES(const CConfig* config) {
       AddHistoryOutput("RMS_LNINTERMITTENCY", "rms[AFT_2]",  ScreenOutputFormat::FIXED, "RMS_RES", "Root-mean square residual of natural logarithm intermittency (AFT model).", HistoryFieldType::RESIDUAL);
       break;
 
+    case TURB_TRANS_MODEL::XU2020: {
+      const char* names[] = {"N_TS", "N_CF", "GAMMA"};
+      for (unsigned short j = 0; j < 3; ++j) {
+        AddHistoryOutput(std::string("RMS_XU_")+names[j], std::string("rms[XU_")+names[j]+"]",
+                         ScreenOutputFormat::FIXED, "RMS_RES", "XU2020 transition residual", HistoryFieldType::RESIDUAL);
+      }
+      break;
+    }
+
     case TURB_TRANS_MODEL::NONE: break;
   }
 
@@ -1055,6 +1065,15 @@ void CFlowOutput::AddHistoryOutputFields_ScalarMAX_RES(const CConfig* config) {
       AddHistoryOutput("MAX_LNINTERMITTENCY", "max[AFT_2]",  ScreenOutputFormat::FIXED, "MAX_RES", "Maximum residual of the natural logarithm intermittency (AFT model).", HistoryFieldType::RESIDUAL);
       break;
 
+    case TURB_TRANS_MODEL::XU2020: {
+      const char* names[] = {"N_TS", "N_CF", "GAMMA"};
+      for (unsigned short j = 0; j < 3; ++j) {
+        AddHistoryOutput(std::string("MAX_XU_")+names[j], std::string("max[XU_")+names[j]+"]",
+                         ScreenOutputFormat::FIXED, "MAX_RES", "XU2020 transition residual", HistoryFieldType::RESIDUAL);
+      }
+      break;
+    }
+
     case TURB_TRANS_MODEL::NONE:
       break;
   }
@@ -1118,6 +1137,15 @@ void CFlowOutput::AddHistoryOutputFields_ScalarBGS_RES(const CConfig* config) {
       /// DESCRIPTION: Maximum residual of the natural logarithm intermittency (AFT model).
       AddHistoryOutput("BGS_LNINTERMITTENCY", "bgs[AFT_2]",  ScreenOutputFormat::FIXED, "BGS_RES", "BGS residual of the the natural logarithm intermittency (AFT model).", HistoryFieldType::RESIDUAL);
       break;
+
+    case TURB_TRANS_MODEL::XU2020: {
+      const char* names[] = {"N_TS", "N_CF", "GAMMA"};
+      for (unsigned short j = 0; j < 3; ++j) {
+        AddHistoryOutput(std::string("BGS_XU_")+names[j], std::string("bgs[XU_")+names[j]+"]",
+                         ScreenOutputFormat::FIXED, "BGS_RES", "XU2020 transition residual", HistoryFieldType::RESIDUAL);
+      }
+      break;
+    }
 
     case TURB_TRANS_MODEL::NONE: break;
   }
@@ -1232,6 +1260,18 @@ void CFlowOutput::LoadHistoryDataScalar(const CConfig* config, const CSolver* co
       SetHistoryOutputValue("LINSOL_RESIDUAL_TRANS", log10(solver[TRANS_SOL]->GetResLinSolver()));
       break;
 
+    case TURB_TRANS_MODEL::XU2020: {
+      const char* names[] = {"N_TS", "N_CF", "GAMMA"};
+      for (unsigned short j = 0; j < 3; ++j) {
+        SetHistoryOutputValue(std::string("RMS_XU_")+names[j], log10(solver[TRANS_SOL]->GetRes_RMS(j)));
+        SetHistoryOutputValue(std::string("MAX_XU_")+names[j], log10(solver[TRANS_SOL]->GetRes_Max(j)));
+        if (multiZone) SetHistoryOutputValue(std::string("BGS_XU_")+names[j], log10(solver[TRANS_SOL]->GetRes_BGS(j)));
+      }
+      SetHistoryOutputValue("LINSOL_ITER_TRANS", solver[TRANS_SOL]->GetIterLinSolver());
+      SetHistoryOutputValue("LINSOL_RESIDUAL_TRANS", log10(solver[TRANS_SOL]->GetResLinSolver()));
+      break;
+    }
+
     case TURB_TRANS_MODEL::NONE: break;
   }
 
@@ -1305,6 +1345,13 @@ void CFlowOutput::SetVolumeOutputFieldsScalarSolution(const CConfig* config){
     case TURB_TRANS_MODEL::AFT:
       AddVolumeOutput("AF", "AFT_AF", "SOLUTION", "AFT_AF");
       AddVolumeOutput("LNINTERMITTENCY", "AFT_LNINTERMITTENCY", "SOLUTION", "AFT_LNINTERMITTENCY");
+      break;
+
+    case TURB_TRANS_MODEL::XU2020:
+      // Order is also the restart order: N_TS, N_CF, gamma.
+      AddVolumeOutput("XU_N_TS", "XU_N_TS", "SOLUTION", "TS amplification factor");
+      AddVolumeOutput("XU_N_CF", "XU_N_CF", "SOLUTION", "CF amplification factor");
+      AddVolumeOutput("XU_GAMMA", "XU_GAMMA", "SOLUTION", "Transported intermittency");
       break;
 
     case TURB_TRANS_MODEL::NONE:
@@ -1386,6 +1433,12 @@ void CFlowOutput::SetVolumeOutputFieldsScalarResidual(const CConfig* config) {
     case TURB_TRANS_MODEL::AFT:
       AddVolumeOutput("RES_AF", "Residual_AFT_AF", "RESIDUAL", "Residual of AFT amplification factor");
       AddVolumeOutput("RES_LNINTERMITTENCY", "Residual_AFT_LNINTERMITTENCY", "RESIDUAL", "Residual of AFT LNINTERMITTENCY");
+      break;
+
+    case TURB_TRANS_MODEL::XU2020:
+      AddVolumeOutput("RES_XU_N_TS", "Residual_XU_N_TS", "RESIDUAL", "TS residual");
+      AddVolumeOutput("RES_XU_N_CF", "Residual_XU_N_CF", "RESIDUAL", "CF residual");
+      AddVolumeOutput("RES_XU_GAMMA", "Residual_XU_GAMMA", "RESIDUAL", "Intermittency residual");
       break;
 
     case TURB_TRANS_MODEL::NONE:
@@ -1492,9 +1545,23 @@ void CFlowOutput::SetVolumeOutputFieldsScalarPrimitive(const CConfig* config) {
       AddVolumeOutput("Wall_Normal_unit_x", "Wall_Normal_unit_x", "DEBUG", "Wall_Normal_unit_x");
       AddVolumeOutput("Wall_Normal_unit_y", "Wall_Normal_unit_y", "DEBUG", "Wall_Normal_unit_y");
       if (nDim == 3) {
-        AddVolumeOutput("Wall_Normal_unit_z", "Wall_Normal_unit_z", "DEBUG", "Wall-normal unit vector z component");
+        AddVolumeOutput("Wall_Normal_unit_z", "Wall_Normal_unit_z", "DEBUG",
+                        "Wall-normal unit vector z component");
+      }
+
+      break;
+
+    case TURB_TRANS_MODEL::XU2020: {
+      AddVolumeOutput("XU_GAMMA_EFF", "XU_GAMMA_EFF", "DEBUG", "Effective intermittency, Eq.(19)");
+      AddVolumeOutput("XU_P_TS", "XU_P_TS", "DEBUG", "TS production per unit volume");
+      AddVolumeOutput("XU_P_CF", "XU_P_CF", "DEBUG", "CF production per unit volume, Eq.(3)");
+      const char* names[] = {"UE", "BETA_H", "H_CF", "RE_CF", "RE_CF0", "F_ONSET", "N_GROWTH", "T_CF", "STATUS"};
+      for (unsigned short j = 0; j < 9; ++j) {
+        const auto id = std::string("XU_")+names[j];
+        AddVolumeOutput(id, id, "DEBUG", "XU2020 closure diagnostic; STATUS: 0 valid, 1 thermo, 2 beta, 3 CF domain");
       }
       break;
+    }
 
     case TURB_TRANS_MODEL::NONE:
       break;
@@ -1693,6 +1760,22 @@ void CFlowOutput::LoadVolumeDataScalar(const CConfig* config, const CSolver* con
       }
       break;
     
+    case TURB_TRANS_MODEL::XU2020: {
+      auto* xu = su2staticcast_p<const CTransXU2020Variable*>(Node_Trans);
+      const char* names[] = {"N_TS", "N_CF", "GAMMA"};
+      for (unsigned short j = 0; j < 3; ++j) {
+        SetVolumeOutputValue(std::string("XU_")+names[j], iPoint, xu->GetSolution(iPoint,j));
+        SetVolumeOutputValue(std::string("RES_XU_")+names[j], iPoint, trans_solver->LinSysRes(iPoint,j));
+      }
+      SetVolumeOutputValue("XU_GAMMA_EFF", iPoint, xu->GetIntermittencyEff(iPoint));
+      SetVolumeOutputValue("XU_P_TS", iPoint, xu->GetProductionTS(iPoint));
+      SetVolumeOutputValue("XU_P_CF", iPoint, xu->GetProductionCF(iPoint));
+      const char* diag[] = {"UE", "BETA_H", "H_CF", "RE_CF", "RE_CF0", "F_ONSET", "N_GROWTH", "T_CF", "STATUS"};
+      for (unsigned short j = 0; j < 9; ++j)
+        SetVolumeOutputValue(std::string("XU_")+diag[j], iPoint, xu->GetDiagnostic(iPoint,j));
+      break;
+    }
+
     case TURB_TRANS_MODEL::NONE: break;
   }
 
@@ -2810,6 +2893,9 @@ void CFlowOutput::WriteForcesBreakdown(const CConfig* config, const CSolver* flo
           if (config->GetAFTParsedOptions().version == AFT_OPTIONS::AFT2019b ) {
             file << " : SA-AFT2019b\n";
           }
+          break;
+        case TURB_TRANS_MODEL::XU2020:
+          file << "Xu2020 SST-AFT (pointwise CF approximation)\n";
           break;
         }
       }

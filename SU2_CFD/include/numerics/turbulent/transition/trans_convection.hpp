@@ -45,3 +45,23 @@ using CUpwSca_TransLM  = CUpwSca_TurbSST<FlowIndices>;
  */
 template <class FlowIndices>
 using CUpwSca_TransAFT  = CUpwSca_TurbSST<FlowIndices>;
+
+/*! \brief Conservative upwind flux for (N_TS, N_CF, gamma), Xu2020 Eqs. (1), (2), (21). */
+template <class FlowIndices>
+class CUpwSca_TransXU2020 final : public CUpwScalar<FlowIndices> {
+  using Base = CUpwScalar<FlowIndices>;
+  void ExtraADPreaccIn() override {}
+  void FinishResidualCalc(const CConfig*) override {
+    for (unsigned short r = 0; r < 3; ++r) {
+      this->Flux[r] = this->a0 * this->V_i[this->idx.Density()] * this->ScalarVar_i[r]
+                    + this->a1 * this->V_j[this->idx.Density()] * this->ScalarVar_j[r];
+      for (unsigned short c = 0; c < 3; ++c) {
+        this->Jacobian_i[r][c] = r == c ? this->a0 : 0.0;
+        this->Jacobian_j[r][c] = r == c ? this->a1 : 0.0;
+      }
+    }
+  }
+ public:
+  CUpwSca_TransXU2020(unsigned short ndim, unsigned short nvar, const CConfig* config)
+      : Base(ndim, nvar, config) { this->bounded_scalar = config->GetBounded_Turb(); }
+};

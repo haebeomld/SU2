@@ -1428,6 +1428,8 @@ void CConfig::SetConfig_Options() {
   addDoubleOption("FREESTREAM_TURBULENCEINTENSITY", TurbIntensityAndViscRatioFreeStream[0], 0.05);
   /* DESCRIPTION:  */
   addDoubleOption("N_CRITICAL", N_Critcal, 0.0);
+   /* DESCRIPTION:  Critical crossflow N-factor for XU2020.*/
+  addDoubleOption("N_CRITICAL_CF", N_Critical_CF, 0.0); 
   /* DESCRIPTION:  */
   addDoubleOption("FREESTREAM_NU_FACTOR", NuFactor_FreeStream, 3.0);
   /* DESCRIPTION:  */
@@ -3547,7 +3549,33 @@ void CConfig::SetPostprocessing(SU2_COMPONENT val_software, unsigned short val_i
     } 
   } else if (Kind_Trans_Model == TURB_TRANS_MODEL::AFT) {
     aftParsedOptions = ParseAFTOptions(AFT_Options, nAFT_Options);
+  } else if (Kind_Trans_Model == TURB_TRANS_MODEL::XU2020) {
+    /*--- The XU2020 crossflow AFT model is coupled to SST turbulence. ---*/
+    if (Kind_Turb_Model != TURB_MODEL::SST) {
+      SU2_MPI::Error("XU2020 requires the SST turbulence model.", CURRENT_FUNCTION);    
     }
+
+    /*--- A positive crossflow critical N-factor must be provided in the config file. ---*/
+    if (N_Critical_CF <= 0.0) {
+      SU2_MPI::Error("XU2020 requires N_CRITICAL_CF > 0.", CURRENT_FUNCTION);
+    }
+    if (N_Critcal <= 0.0) {
+      SU2_MPI::Error("XU2020 requires N_CRITICAL > 0.", CURRENT_FUNCTION);
+    }
+    if (Intermittency_FreeStream < 1.e-8 || Intermittency_FreeStream > 1.0) {
+      SU2_MPI::Error("XU2020 requires 1e-8 <= FREESTREAM_INTERMITTENCY <= 1.", CURRENT_FUNCTION);
+    }
+    if (Kind_Solver != MAIN_SOLVER::RANS || TimeMarching != TIME_MARCHING::STEADY ||
+        DiscreteAdjoint || DirectDiff != NO_DERIVATIVE) {
+      SU2_MPI::Error("XU2020 currently supports steady compressible primal RANS only.", CURRENT_FUNCTION);
+    }
+    if (Kind_FluidModel != STANDARD_AIR && Kind_FluidModel != IDEAL_GAS) {
+      SU2_MPI::Error("XU2020 requires STANDARD_AIR or IDEAL_GAS.", CURRENT_FUNCTION);
+    }
+    if (Kind_ViscosityModel != VISCOSITYMODEL::CONSTANT && Kind_ViscosityModel != VISCOSITYMODEL::SUTHERLAND) {
+      SU2_MPI::Error("XU2020 supports constant or Sutherland viscosity only.", CURRENT_FUNCTION);
+    }
+  }
 
   /*--- Set the boolean Wall_Functions equal to true if there is a
    definition for the wall founctions ---*/
@@ -6352,6 +6380,12 @@ void CConfig::SetOutput(SU2_COMPONENT val_software, unsigned short val_izone) {
             break;
           case TURB_TRANS_MODEL::AFT:{
             cout << "Transition model: Amplification Factor Transport model";
+            break;
+          }
+          case TURB_TRANS_MODEL::XU2020: {
+            /*--- Report the selected XU2020 model in the startup output. ---*/
+            cout << "Transition model: Xu et al. (2020) crossflow AFT" << endl;
+            cout << "XU2020: pointwise approximation of max-derived CF correlations; see Docs/XU2020.md." << endl;            
             break;
           }
           }

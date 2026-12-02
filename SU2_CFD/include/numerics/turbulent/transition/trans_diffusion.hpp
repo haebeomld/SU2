@@ -171,3 +171,29 @@ public:
     this->Eddy_DiffCoeffi_2 = 1.0;
   }
 };
+
+/*! \brief Xu2020 Eqs. (1), (2), (21), sigma_n,TS = sigma_n,CF = sigma_f = 1. */
+template <class FlowIndices>
+class CAvgGrad_TransXU2020 final : public CAvgGrad_Scalar<FlowIndices> {
+  using Base = CAvgGrad_Scalar<FlowIndices>;
+  void ExtraADPreaccIn() override {}
+  void FinishResidualCalc(const CConfig* config) override {
+    const su2double diffusion = 0.5 * (this->Laminar_Viscosity_i + this->Laminar_Viscosity_j
+                                     + this->Eddy_Viscosity_i + this->Eddy_Viscosity_j);
+    const bool implicit = config->GetKind_TimeIntScheme() == EULER_IMPLICIT;
+    for (unsigned short r = 0; r < 3; ++r) {
+      this->Flux[r] = diffusion * this->Proj_Mean_GradScalarVar[r];
+      for (unsigned short c = 0; c < 3; ++c) {
+        this->Jacobian_i[r][c] = 0.0;
+        this->Jacobian_j[r][c] = 0.0;
+      }
+      if (implicit) {
+        this->Jacobian_i[r][r] = -diffusion * this->proj_vector_ij / this->Density_i;
+        this->Jacobian_j[r][r] = diffusion * this->proj_vector_ij / this->Density_j;
+      }
+    }
+  }
+ public:
+  CAvgGrad_TransXU2020(unsigned short ndim, unsigned short nvar, bool correct_grad, const CConfig* config)
+      : Base(ndim, nvar, correct_grad, config) {}
+};

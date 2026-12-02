@@ -708,6 +708,9 @@ public:
    */
   virtual void SetCrossDiff(su2double val_CDkw_i) {/* empty */};
 
+  /*! \brief Set volume-specific TS and CF production for the XU2020 model. */
+  virtual void SetXU2020Production(su2double, su2double) {}
+
   /*!
    * \brief Set the value of the effective intermittency for the LM model.
    * \param[in] intermittency_eff_i - Value of the effective intermittency at point i.

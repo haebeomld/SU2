@@ -28,11 +28,11 @@
 /*--- This macro tells Catch2 that we are defining a custom main (see
  * below) This should only be done in one file.  It should not be done
  * in any unit test files. ---*/
+#include "../Common/include/parallelization/mpi_structure.hpp"
+#include "../Common/include/option_structure.hpp"
+
 #define CATCH_CONFIG_RUNNER
 #include "catch.hpp"
-
-#include "../../../Common/include/parallelization/mpi_structure.hpp"
-#include "../../../Common/include/option_structure.hpp"
 
 int main(int argc, char* argv[]) {
   /*--- Startup MPI, if supported ---*/

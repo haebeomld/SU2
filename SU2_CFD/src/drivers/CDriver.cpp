@@ -1320,6 +1320,7 @@ void CDriver::InstantiateTransitionNumerics(unsigned short nVar_Trans, int offse
 
   const bool LM = config->GetKind_Trans_Model() == TURB_TRANS_MODEL::LM;
   const bool AFT = config->GetKind_Trans_Model() == TURB_TRANS_MODEL::AFT;
+  const bool XU = config->GetKind_Trans_Model() == TURB_TRANS_MODEL::XU2020;  
 
   /*--- Definition of the convective scheme for each equation and mesh level ---*/
 
@@ -1331,6 +1332,7 @@ void CDriver::InstantiateTransitionNumerics(unsigned short nVar_Trans, int offse
       for (auto iMGlevel = 0u; iMGlevel <= config->GetnMGLevels(); iMGlevel++) {
         if (LM) numerics[iMGlevel][TRANS_SOL][conv_term] = new CUpwSca_TransLM<Indices>(nDim, nVar_Trans, config);
         if (AFT) numerics[iMGlevel][TRANS_SOL][conv_term] = new CUpwSca_TransAFT<Indices>(nDim, nVar_Trans, config);
+        if (XU) numerics[iMGlevel][TRANS_SOL][conv_term] = new CUpwSca_TransXU2020<Indices>(nDim, nVar_Trans, config);        
       }
       break;
     default:
@@ -1343,6 +1345,7 @@ void CDriver::InstantiateTransitionNumerics(unsigned short nVar_Trans, int offse
   for (auto iMGlevel = 0u; iMGlevel <= config->GetnMGLevels(); iMGlevel++) {
     if (LM) numerics[iMGlevel][TRANS_SOL][visc_term] = new CAvgGrad_TransLM<Indices>(nDim, nVar_Trans, true, config);
     if (AFT) numerics[iMGlevel][TRANS_SOL][visc_term] = new CAvgGrad_TransAFT<Indices>(nDim, nVar_Trans, true, config);
+    if (XU) numerics[iMGlevel][TRANS_SOL][visc_term] = new CAvgGrad_TransXU2020<Indices>(nDim, nVar_Trans, true, config);    
   }
 
   /*--- Definition of the source term integration scheme for each equation and mesh level ---*/
@@ -1352,6 +1355,7 @@ void CDriver::InstantiateTransitionNumerics(unsigned short nVar_Trans, int offse
 
     if (LM) trans_source_first_term = new CSourcePieceWise_TransLM<Indices>(nDim, nVar_Trans, config);
     if (AFT) trans_source_first_term = new CSourcePieceWise_TransAFT<Indices>(nDim, nVar_Trans, config);
+    if (XU) trans_source_first_term = new CSourcePieceWise_TransXU2020<Indices>(nDim, nVar_Trans, config);    
 
     numerics[iMGlevel][TRANS_SOL][source_second_term] = new CSourceNothing(nDim, nVar_Trans, config);
   }
@@ -1366,6 +1370,10 @@ void CDriver::InstantiateTransitionNumerics(unsigned short nVar_Trans, int offse
     if (AFT) {
       numerics[iMGlevel][TRANS_SOL][conv_bound_term] = new CUpwSca_TransAFT<Indices>(nDim, nVar_Trans, config);
       numerics[iMGlevel][TRANS_SOL][visc_bound_term] = new CAvgGrad_TransAFT<Indices>(nDim, nVar_Trans, false, config);
+    }
+    if (XU) {
+      numerics[iMGlevel][TRANS_SOL][conv_bound_term] = new CUpwSca_TransXU2020<Indices>(nDim, nVar_Trans, config);
+      numerics[iMGlevel][TRANS_SOL][visc_bound_term] = new CAvgGrad_TransXU2020<Indices>(nDim, nVar_Trans, false, config);      
     }
   }
 }

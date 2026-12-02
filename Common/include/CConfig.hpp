@@ -889,6 +889,7 @@ private:
   Intermittency_FreeStream,        /*!< \brief Freestream intermittency (for sagt transition model) of the fluid.  */
   ReThetaT_FreeStream,             /*!< \brief Freestream Transition Momentum Thickness Reynolds Number (for LM transition model) of the fluid.  */
   N_Critcal,                       /*!< \brief Critical N-factor (for AFT model).  */
+  N_Critical_CF,                   /*!< \brief Critical crossflow N-factor for the XU2020 model. */
   NuFactor_FreeStream,             /*!< \brief Ratio of turbulent to laminar viscosity. */
   NuFactor_Engine,                 /*!< \brief Ratio of turbulent to laminar viscosity at the engine. */
   KFactor_LowerLimit,               /*!< \Non dimensional coefficient for lower limit of K in SST model. */
@@ -1999,6 +2000,12 @@ public:
    * \return The critical N-factor.
    */
   su2double GetN_Critical(void) const { return N_Critcal; }
+
+  /*!
+   * \brief Get the critical crossflow N-factor for the XU2020 model.
+   * \return Critical crossflow N-factor.
+   */
+  su2double GetN_Critical_CF(void) const { return N_Critical_CF; }
 
   /*!
    * \brief Get the value of the non-dimensionalized freestream turbulence intensity.

@@ -827,7 +827,8 @@ class CSourcePieceWise_TurbSST final : public CNumerics {
 
     su2double eff_intermittency = 1.0;
 
-    if (config->GetKind_Trans_Model() == TURB_TRANS_MODEL::LM) {
+    if (config->GetKind_Trans_Model() == TURB_TRANS_MODEL::LM ||
+        config->GetKind_Trans_Model() == TURB_TRANS_MODEL::XU2020) {
       AD::SetPreaccIn(intermittency_eff_i);
       eff_intermittency = intermittency_eff_i;
     }
@@ -957,7 +958,8 @@ class CSourcePieceWise_TurbSST final : public CNumerics {
       su2double dw = beta_blended * Density_i * ScalarVar_i[1] * ScalarVar_i[1] * (1.0 - 0.09/beta_blended * zetaFMt);
 
       /*--- LM model coupling with production and dissipation term for k transport equation---*/
-      if (config->GetKind_Trans_Model() == TURB_TRANS_MODEL::LM) {
+      if (config->GetKind_Trans_Model() == TURB_TRANS_MODEL::LM ||
+          config->GetKind_Trans_Model() == TURB_TRANS_MODEL::XU2020) {
         pk = pk * eff_intermittency;
         dk = min(max(eff_intermittency, 0.1), 1.0) * dk;
       }
@@ -982,11 +984,13 @@ class CSourcePieceWise_TurbSST final : public CNumerics {
 
       /*--- Implicit part ---*/
 
-      Jacobian_i[0][0] = -beta_star * ScalarVar_i[1] * Volume * (1.0 + zetaFMt);
+      const su2double xu_dissipation = config->GetKind_Trans_Model() == TURB_TRANS_MODEL::XU2020
+          ? min(max(eff_intermittency, 0.1), 1.0) : 1.0;
+      Jacobian_i[0][0] = -xu_dissipation * beta_star * ScalarVar_i[1] * Volume * (1.0 + zetaFMt);
       if (sstParsedOptions.type == SST_OPTIONS::SST_standard or sstParsedOptions.type == SST_OPTIONS::SST_e) {
         Jacobian_i[0][0] -= 2.0 / 3.0 * diverg * Volume * (1.0 + zetaFMt);
       }
-      Jacobian_i[0][1] = -beta_star * ScalarVar_i[0] * Volume * (1.0 + zetaFMt);
+      Jacobian_i[0][1] = -xu_dissipation * beta_star * ScalarVar_i[0] * Volume * (1.0 + zetaFMt);
       Jacobian_i[1][0] = 0.0;
       Jacobian_i[1][1] = -2.0 * beta_blended * ScalarVar_i[1] * Volume * (1.0 - 0.09/beta_blended * zetaFMt);
     }
