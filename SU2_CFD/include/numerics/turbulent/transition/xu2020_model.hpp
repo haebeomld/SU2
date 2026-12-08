@@ -52,11 +52,12 @@ template <class S> Growth<S> ComputeGrowth(
   if (rho <= 0 || mu <= 0 || pressure <= 0 || pinf <= 0 || rhoinf <= 0) {
     r.status = 1; return r;
   }
+  if (speed <= 1.e-15 || distance <= 1.e-10) return r;
   const S ratio = pressure/pinf;
   const S rhoe = rhoinf*pow(ratio, S(1/gammah)); // unnumbered relation following (12).
   const S ue2 = uinf2 + 2*gammah/(gammah-1)*(pinf/rhoinf-pressure/rhoe); // (11).
   if (ue2 < -1.e-10*(1+uinf2)) { r.status = 1; return r; }
-  if (ue2 <= 1.e-20 || speed <= 1.e-15 || distance <= 1.e-10) return r;
+  if (ue2 <= 1.e-20) return r;
   r.ue = sqrt(ue2);
   const S ae2 = gammah*pressure/rhoe; // (12), equivalent ideal-gas form.
   const S tw_te = 1 + 0.5*(gammah-1)*sqrt(pr)*ue2/ae2; // (10).
